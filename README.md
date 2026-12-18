@@ -1,5 +1,7 @@
 # syntheval
 
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/msdakot/syntheval/blob/main/notebooks/syntheval_quickstart.ipynb)
+
 An open-source harness for **auditing synthetic tabular data**. Give it real data and a little metadata. It splits off a real holdout, trains the generators you choose (with and without differential privacy), and scores each result on **fidelity, utility and privacy**, then repeats the check on the **rare slice** you care about.
 
 ```
