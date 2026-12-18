@@ -1,0 +1,17 @@
+# Metadata describes the table: column types, the target, public bounds and the rare slice.
+columns:
+  age: numeric
+  tenure_months: numeric
+  amount: numeric
+  channel: categorical
+  is_fraud: categorical
+target: is_fraud
+task: classification            # or regression
+slice:                          # the rare cases you most need to keep
+  name: fraud
+  query: "is_fraud == 1"        # any pandas query; or: {column: channel, max_frequency: 0.02}
+bounds:                         # PUBLIC numeric ranges. Needed for a meaningful differential-privacy claim.
+  age: [18, 90]
+  tenure_months: [0, 400]
+  amount: [0, 20000]
+id_columns: []                  # dropped before anything is trained

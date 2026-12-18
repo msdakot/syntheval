@@ -1,0 +1,41 @@
+# Run with:  syntheval run examples/config.yaml
+# Each generator is optional: `syntheval list` shows which ones are ready on this machine.
+data:
+  demo: true            # the built-in simulated transactions table; replace with path + metadata for your own data
+  rows: 8000
+  # path: data/customers.csv
+  # metadata: data/customers.metadata.yaml
+  # target: churned
+
+seed: 0
+holdout_fraction: 0.5
+output_dir: runs/demo
+save_samples: false
+
+# the rare slice (optional here: the demo metadata already defines one)
+# slice:
+#   name: fraud
+#   query: "is_fraud == 1"
+
+generators:
+  - name: gaussian_copula
+  - name: ctgan
+    params: {epochs: 60}
+  - name: tvae
+    params: {epochs: 60}
+  - name: privbayes
+    epsilons: [1, 4, 16]          # one run per epsilon, plus a non-private run
+  - name: dp_sgd
+    epsilons: [4, 16]
+    params: {epochs: 30}
+  - name: dp_gan
+    epsilons: [4, 16]
+    params: {epochs: 40}
+  # - name: tabcascade            # needs TABCASCADE_HOME, see docs/generators.md
+  #   params: {steps: 5000}
+  # - name: diffltm               # needs DiffLTM installed, see docs/generators.md
+  #   params: {epochs: 200}
+  # - name: great                 # needs be_great; slow on CPU
+  #   params: {llm: distilgpt2, epochs: 5}
+
+# metrics: [ks_complement, tstr, membership_inference]   # omit to run everything

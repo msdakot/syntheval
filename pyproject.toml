@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "syntheval"
+version = "0.1.0"
+description = "An open-source harness for auditing synthetic tabular data: fidelity, utility, privacy and rare-case checks, with pluggable generators and metrics."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.10",
+  "scikit-learn>=1.3",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+torch = ["torch>=2.1"]
+ctgan = ["ctgan>=0.10"]                  # CTGAN, TVAE
+dp = ["torch>=2.1", "opacus>=1.4"]       # DP-SGD, DP-GAN
+great = ["be-great>=0.0.9"]              # GReaT (LLM-based)
+tabcascade = ["omegaconf", "einops", "torch-ema", "tqdm", "torch>=2.1"]
+diffltm = ["torch>=2.1"]
+all = ["syntheval[torch,ctgan,dp,great,tabcascade]"]
+dev = ["pytest>=8", "ruff"]
+
+[project.scripts]
+syntheval = "syntheval.cli:main"
+
+# Third-party packages can add generators and metrics without touching this repo:
+#   [project.entry-points."syntheval.generators"]
+#   my_gen = "my_package.module:MyGenerator"
+#   [project.entry-points."syntheval.metrics"]
+#   my_metric = "my_package.module:MyMetric"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+  "slow: trains neural generators (deselect with -m 'not slow')",
+]
+
+[tool.ruff]
+line-length = 100
