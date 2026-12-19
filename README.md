@@ -32,29 +32,132 @@ syntheval list                           # which generators and metrics are read
 syntheval run examples/config.yaml       # writes runs/demo/report.{html,md,json}
 ```
 
-or from Python:
+## Walkthrough: the six-step audit
+
+The audit has six stages: **ingest, split, generate, benchmark, rare-slice rerun, classifier and report**. The code below runs all of them on a simulated card-transaction table (10,000 rows, about 2% fraud) where the fraud rows are the rare slice. The numbers shown are from one run with one seed, so they show how to read the output, not which generator is better. The same steps are in a [Colab notebook](notebooks/syntheval_quickstart.ipynb) with more generators.
+
+### 1. Ingest: data and metadata
+
+Metadata says which columns are numeric or categorical, what the target is, which numeric ranges are public (needed for a meaningful differential-privacy claim), and **what the rare slice is**.
 
 ```python
-from syntheval import Benchmark, GeneratorSpec, make_transactions
+from syntheval import make_transactions
 
-df, meta = make_transactions(8000)              # simulated table with a planted 2% rare slice
-bench = Benchmark.from_dataframe(df, meta, [
-    "gaussian_copula",
-    GeneratorSpec("privbayes", epsilons=[1, 8]),       # one run per epsilon, plus a non-private run
-    GeneratorSpec("ctgan", params={"epochs": 60}),
-])
-result = bench.run()
-print(result.summary().round(3))                # one score per pillar and run
-result.save("runs/demo")                        # report.html, report.md, report.json, scores.csv
+df, meta = make_transactions(10_000, seed=0)    # or Benchmark.from_files("my.csv", metadata="my.yaml")
+print(df.shape, "fraud rate", round(df.is_fraud.mean(), 3))
+print("slice:", meta.slice.query, "| target:", meta.target)
+```
+```
+(10000, 8) fraud rate 0.019
+slice: is_fraud == 1 | target: is_fraud
 ```
 
-With your own data, provide a CSV or Parquet file and a [metadata file](examples/metadata.yaml):
+### 2. Split: train and a real holdout
+
+The generator trains on the train half only. The holdout stays untouched: every "real" comparison uses it, and the privacy checks need it to tell memorised rows from unseen ones. The split is stratified so the rare slice exists on both sides.
+
+```python
+from syntheval import make_splits
+
+sp = make_splits(df, meta, holdout_fraction=0.5, seed=0)
+print(len(sp.train), len(sp.holdout), "| fraud rows:", int(sp.train.is_fraud.sum()), int(sp.holdout.is_fraud.sum()))
+```
+```
+5000 5000 | fraud rows: 95 95
+```
+
+### 3. Generate: with and without differential privacy
+
+Any generator in the table below is called the same way. Differential privacy is a property of training, so a private run is a separate fit with a privacy budget.
+
+```python
+from syntheval import PrivacySpec, get_generator
+
+gen = get_generator("gaussian_copula")()
+gen.fit(sp.train, sp.meta)
+synth = gen.sample(5000)                                       # no privacy
+
+dp = get_generator("privbayes")()
+dp.fit(sp.train, sp.meta, PrivacySpec(epsilon=4))              # trained under epsilon = 4
+dp_synth = dp.sample(5000)
+```
+
+### 4. Benchmark: fidelity, utility, privacy
+
+`Benchmark` runs the generators, scores every metric, and adds a **reference row**: the real holdout scored against the real training data, the ceiling a perfect generator could reach. An `epsilons` list trains the generator once per budget, plus once without privacy.
+
+```python
+from syntheval import Benchmark, GeneratorSpec
+
+bench = Benchmark(sp.train, sp.holdout, sp.meta,
+                  ["gaussian_copula", GeneratorSpec("privbayes", epsilons=[1, 4])], seed=0)
+result = bench.run()
+print(result.summary().round(2))
+```
+```
+                          fidelity  utility  privacy  rare
+run
+real holdout (reference)      0.98     0.95     0.99  0.97
+gaussian_copula               0.92     0.46     1.00  0.89
+privbayes (eps=inf)           0.65     0.74     0.96  0.84
+privbayes (eps=1)             0.58     0.71     0.82  0.58
+privbayes (eps=4)             0.62     0.87     0.88  0.61
+```
+
+`result.table()` has one column per metric. The copula looks excellent on column-wise fidelity (`ks_complement` 0.97) yet its `tstr` score, a fraud model trained on its output and tested on real rows, is only 0.27. The average hid what the model needed.
+
+### 5. Rare-slice rerun
+
+The same run also scores the slice you defined in the metadata: how often it appears (`rare_retention`) and how faithful the slice rows are (`slice_fidelity`).
+
+```python
+for r in result.runs:
+    d = next(m.details for m in r.results if m.name == "rare_retention")
+    print(f"{r.label:<26} fraud share {d['rate_synth']:.3f} (real {d['rate_real']:.3f})  "
+          f"retention {r.value('rare_retention'):.2f}  slice fidelity {r.value('slice_fidelity'):.2f}")
+```
+```
+real holdout (reference)   fraud share 0.019 (real 0.019)  retention 1.00  slice fidelity 0.94
+gaussian_copula            fraud share 0.018 (real 0.019)  retention 0.98  slice fidelity 0.79
+privbayes (eps=inf)        fraud share 0.017 (real 0.019)  retention 0.84  slice fidelity 0.85
+privbayes (eps=1)          fraud share 0.254 (real 0.019)  retention 0.54  slice fidelity 0.61
+privbayes (eps=4)          fraud share 0.153 (real 0.019)  retention 0.56  slice fidelity 0.66
+```
+
+Tighter privacy distorts the rare class: at epsilon 1 the private generator writes a fraud share of 25%, not 2%, so the slice is "present" but wrong. This is why the DP sweep reports rare-case scores next to the privacy scores.
+
+### 6. Classifier and report
+
+A boosted-tree classifier tries to tell real from synthetic rows (`detection`, 1 is best) and names the columns it leaned on. Then save the report.
+
+```python
+for r in result.runs:
+    det = next(m for m in r.results if m.name == "detection")
+    top = ", ".join(c for c, _ in det.details["giveaway_columns"][:2])
+    print(f"{r.label:<26} detection {det.value:.2f}   gives it away: {top}")
+
+result.save("runs/audit")      # report.html, report.md, report.json, scores.csv
+```
+```
+real holdout (reference)   detection 1.00   gives it away: tenure_months, is_fraud
+gaussian_copula            detection 0.71   gives it away: income, channel
+privbayes (eps=inf)        detection 0.06   gives it away: amount, income
+privbayes (eps=1)          detection 0.01   gives it away: amount, income
+privbayes (eps=4)          detection 0.03   gives it away: amount, income
+```
+
+A low detection score is a to-do list: the named column is where the synthetic data departs from the real data. A score near 1 means the classifier cannot tell them apart, so read it next to the privacy scores, because a perfect copy also scores 1.
+
+### On your own data
 
 ```python
 from syntheval import Benchmark
 bench = Benchmark.from_files("customers.csv", metadata="customers.metadata.yaml",
                              generators=["gaussian_copula", "ctgan"])
+bench.run().save("runs/customers")
 ```
+
+The [metadata file](examples/metadata.yaml) lists column types, the target, public numeric bounds and the rare slice (a pandas query such as `"churned == 1"`, or a frequency rule).
 
 ## Generators
 
