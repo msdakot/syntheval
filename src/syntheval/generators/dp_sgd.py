@@ -28,7 +28,7 @@ def _device(pref: str | None):
 class DPSGDVAE(Generator):
     supports_dp = True
     requires = ("torch", "opacus")
-    install_hint = "pip install 'syntheval[dp]'"
+    install_hint = "pip install syntheval"
     description = "Tabular VAE trained with DP-SGD (Opacus). Set epsilon to make it private."
 
     def __init__(self, seed: int = 0, epochs: int = 30, batch_size: int = 256, hidden: int = 128,

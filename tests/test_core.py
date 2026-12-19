@@ -64,10 +64,12 @@ def test_non_dp_generator_refuses_epsilon(splits):
         get_generator("gaussian_copula")().fit(splits.train, splits.meta, PrivacySpec(1.0))
 
 
-def test_unavailable_generator_gives_a_clear_error(splits, monkeypatch):
+def test_research_repos_can_be_forbidden_from_downloading(monkeypatch, tmp_path):
+    monkeypatch.setenv("SYNTHEVAL_NO_FETCH", "1")
+    monkeypatch.setenv("SYNTHEVAL_CACHE", str(tmp_path))
     monkeypatch.delenv("TABCASCADE_HOME", raising=False)
     ok, why = get_generator("tabcascade").check_available()
-    assert not ok and "TABCASCADE_HOME" in why
+    assert not ok and "downloads are off" in why
 
 
 def test_plugin_generator_and_metric(splits):

@@ -1,10 +1,7 @@
 """TabCascade (Mueller, Gruber, Fok; ICML 2026): cascaded flow matching for mixed-type tabular data.
 
-The research code is not on PyPI, so this adapter drives a local clone::
-
-    git clone https://github.com/muellermarkus/tabcascade
-    pip install omegaconf einops torch-ema tqdm
-    export TABCASCADE_HOME=/path/to/tabcascade        # or pass repo_path=... in the config
+The research code is not on PyPI. On first use the adapter downloads it into ``~/.cache/syntheval`` at a pinned
+commit (set ``SYNTHEVAL_NO_FETCH=1`` to forbid that, or point ``TABCASCADE_HOME`` / ``repo_path`` at your own clone).
 
 Numeric columns are quantile-transformed to normal scores; categorical columns become integer codes. Missing numeric
 values are passed through as NaN, which TabCascade models explicitly.
@@ -18,7 +15,10 @@ from ..metadata import Metadata
 from ..privacy import PrivacySpec
 from ..registry import register_generator
 from .base import Generator
-from ._external import add_to_path, locate_repo, module_available
+from ._external import add_to_path, ensure_repo, fetch_allowed, locate_repo, module_available
+
+REPO_URL = "https://github.com/muellermarkus/tabcascade"
+REPO_COMMIT = "a113286cf4d2b8a9ca8eb49afbd7b6764efe216b"     # the commit this adapter was tested against
 
 _MISSING = "__missing__"
 
@@ -26,7 +26,7 @@ _MISSING = "__missing__"
 @register_generator("tabcascade")
 class TabCascadeGenerator(Generator):
     description = "TabCascade: cascaded flow matching with explicit missing-value states. Needs a local clone."
-    install_hint = "git clone https://github.com/muellermarkus/tabcascade; set TABCASCADE_HOME"
+    install_hint = "downloaded on first use; or git clone it and set TABCASCADE_HOME"
 
     def __init__(self, seed: int = 0, repo_path: str | None = None, steps: int = 3000,
                  generation_steps: int = 100, **params):
@@ -39,12 +39,11 @@ class TabCascadeGenerator(Generator):
 
     @classmethod
     def _check(cls, repo_path):
-        repo = locate_repo("TABCASCADE_HOME", "model/tabcascade.py", repo_path)
-        if repo is None:
-            return False, f"clone not found ({cls.install_hint})"
         miss = [m for m in ("torch", "omegaconf", "einops", "torch_ema", "tqdm") if not module_available(m)]
         if miss:
-            return False, "missing " + ", ".join(miss)
+            return False, "missing " + ", ".join(miss) + " (pip install syntheval)"
+        if locate_repo("TABCASCADE_HOME", "model/tabcascade.py", repo_path, "tabcascade") is None and not fetch_allowed():
+            return False, f"not downloaded and downloads are off ({cls.install_hint})"
         return True, "ok"
 
     def _availability(self):
@@ -57,7 +56,8 @@ class TabCascadeGenerator(Generator):
         from omegaconf import OmegaConf
         from sklearn.preprocessing import QuantileTransformer
 
-        repo = locate_repo("TABCASCADE_HOME", "model/tabcascade.py", self.repo_path)
+        repo = ensure_repo("tabcascade", REPO_URL, REPO_COMMIT, "TABCASCADE_HOME", "model/tabcascade.py",
+                           self.repo_path)
         add_to_path(repo)
         from model.tabcascade import TabCascade  # type: ignore
 

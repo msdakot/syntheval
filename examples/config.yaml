@@ -31,11 +31,11 @@ generators:
   - name: dp_gan
     epsilons: [4, 16]
     params: {epochs: 40}
-  # - name: tabcascade            # needs TABCASCADE_HOME, see docs/generators.md
+  # - name: tabcascade            # downloads itself on first use, see docs/generators.md
   #   params: {steps: 5000}
-  # - name: diffltm               # needs DiffLTM installed, see docs/generators.md
+  # - name: diffltm               # downloads itself on first use
   #   params: {epochs: 200}
-  # - name: great                 # needs be_great; slow on CPU
+  # - name: great                 # slow on CPU
   #   params: {llm: distilgpt2, epochs: 5}
 
 # metrics: [ks_complement, tstr, membership_inference]   # omit to run everything

@@ -13,7 +13,7 @@ from .base import Generator
 
 class _CTGANBase(Generator):
     requires = ("ctgan",)
-    install_hint = "pip install 'syntheval[ctgan]'"
+    install_hint = "pip install syntheval"
     _cls_name = ""
 
     def __init__(self, seed: int = 0, epochs: int = 100, batch_size: int = 500, **params):

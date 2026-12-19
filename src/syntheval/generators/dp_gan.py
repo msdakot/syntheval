@@ -21,7 +21,7 @@ from .dp_sgd import _device
 class DPGAN(Generator):
     supports_dp = True
     requires = ("torch", "opacus")
-    install_hint = "pip install 'syntheval[dp]'"
+    install_hint = "pip install syntheval"
     description = "GAN with a DP-SGD discriminator (Opacus). Set epsilon to make it private."
 
     def __init__(self, seed: int = 0, epochs: int = 40, batch_size: int = 256, hidden: int = 128,

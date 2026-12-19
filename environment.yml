@@ -1,0 +1,9 @@
+# conda env create -f environment.yml && conda activate syntheval
+name: syntheval
+channels: [conda-forge]
+dependencies:
+  - python=3.11
+  - pip
+  - git              # lets TabCascade and DiffLTM download themselves on first use
+  - pip:
+      - -e .

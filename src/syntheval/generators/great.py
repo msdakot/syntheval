@@ -18,7 +18,7 @@ from .base import Generator
 @register_generator("great")
 class GReaTGenerator(Generator):
     requires = ("be_great",)
-    install_hint = "pip install 'syntheval[great]'"
+    install_hint = "pip install syntheval"
     description = "GReaT: a fine-tuned language model that writes rows as text. Slow, no DP."
 
     def __init__(self, seed: int = 0, llm: str = "distilgpt2", epochs: int = 3, batch_size: int = 32,

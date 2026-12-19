@@ -1,10 +1,9 @@
 """DiffLTM (Granica; arXiv 2610.30472): continuous diffusion with learned categorical embeddings.
 
 DiffLTM's own entry points work on named datasets, so this adapter reuses its model, preprocessor and sampler
-and runs a compact training loop on a dataframe. Install the research code without its pinned dependencies::
-
-    pip install --no-deps git+https://github.com/granica-ai/DiffLTM
-    # or: git clone it and  export DIFFLTM_HOME=/path/to/DiffLTM
+and runs a compact training loop on a dataframe. The research code is downloaded on first use into
+``~/.cache/syntheval`` at a pinned commit (``SYNTHEVAL_NO_FETCH=1`` forbids that; ``DIFFLTM_HOME`` / ``repo_path``
+point at your own clone). Its pinned dependencies are not installed: only the model code is imported.
 
 Missing numeric values are imputed by DiffLTM's preprocessor, so this adapter wraps them with an indicator column.
 """
@@ -20,7 +19,10 @@ from ..metadata import Metadata
 from ..privacy import PrivacySpec
 from ..registry import register_generator
 from .base import Generator
-from ._external import add_to_path, locate_repo, module_available
+from ._external import add_to_path, ensure_repo, fetch_allowed, locate_repo, module_available
+
+REPO_URL = "https://github.com/granica-ai/DiffLTM"
+REPO_COMMIT = "8b4120d521d7f4157dd2f275872483a8594e280c"     # the commit this adapter was tested against
 
 _MODEL_CFG = dict(representation="learnt", objective="logits_ce", embedding_dim=8, backbone="mlp",
                   width=256, depth=3, conditional=False, ranges=False, linear=False, condition_dropout=0.15)
@@ -29,7 +31,7 @@ _MODEL_CFG = dict(representation="learnt", objective="logits_ce", embedding_dim=
 @register_generator("diffltm")
 class DiffLTMGenerator(Generator):
     description = "DiffLTM: continuous diffusion with learned categorical embeddings and a cross-entropy loss."
-    install_hint = "pip install --no-deps git+https://github.com/granica-ai/DiffLTM"
+    install_hint = "downloaded on first use; or git clone it and set DIFFLTM_HOME"
 
     def __init__(self, seed: int = 0, repo_path: str | None = None, epochs: int = 60, batch_size: int = 512,
                  lr: float = 3e-4, sampling_steps: int = 100, device: str | None = None, **params):
@@ -45,15 +47,17 @@ class DiffLTMGenerator(Generator):
     @classmethod
     def _check(cls, repo_path):
         if not module_available("torch"):
-            return False, "missing torch"
-        if module_available("diffltm") or locate_repo("DIFFLTM_HOME", "diffltm/__init__.py", repo_path):
-            return True, "ok"
-        return False, f"not installed ({cls.install_hint})"
+            return False, "missing torch (pip install syntheval)"
+        have = module_available("diffltm") or locate_repo("DIFFLTM_HOME", "diffltm/__init__.py", repo_path, "diffltm")
+        if not have and not fetch_allowed():
+            return False, f"not downloaded and downloads are off ({cls.install_hint})"
+        return True, "ok"
 
     def _availability(self):
         ok, why = self._check(self.repo_path)
         if ok and not module_available("diffltm"):
-            add_to_path(locate_repo("DIFFLTM_HOME", "diffltm/__init__.py", self.repo_path))
+            add_to_path(ensure_repo("diffltm", REPO_URL, REPO_COMMIT, "DIFFLTM_HOME", "diffltm/__init__.py",
+                                    self.repo_path))
         return ok, why
 
     def _fit(self, df: pd.DataFrame, meta: Metadata, privacy: PrivacySpec) -> None:

@@ -15,15 +15,15 @@ Why a rare slice? Averages hide rare events. A generator can erase a 2% cluster 
 
 ## Install
 
+One install covers every generator:
+
 ```bash
-pip install -e .                    # core: numpy, pandas, scipy, scikit-learn
-pip install -e ".[ctgan]"           # CTGAN, TVAE
-pip install -e ".[dp]"              # DP-SGD, DP-GAN (torch + opacus)
-pip install -e ".[great]"           # GReaT (language-model generator)
-pip install -e ".[all]"             # all of the above
+pip install "git+https://github.com/msdakot/syntheval"       # or, from a clone:  pip install -e .
 ```
 
-TabCascade and DiffLTM are research repositories that are not on PyPI; see [docs/generators.md](docs/generators.md).
+That pulls in numpy, pandas, scikit-learn, torch, `ctgan`, `opacus` and `be-great`, so it is a large install (a few GB with torch). TabCascade and DiffLTM are research repositories that are not on PyPI: the first time you use them, syntheval downloads each one into `~/.cache/syntheval`, pinned to the commit it was tested against. That needs `git`. Set `SYNTHEVAL_NO_FETCH=1` to forbid downloads, or `TABCASCADE_HOME` / `DIFFLTM_HOME` to use your own clone.
+
+Prefer conda? `conda env create -f environment.yml && conda activate syntheval`.
 
 ## Quick start
 
@@ -58,17 +58,17 @@ bench = Benchmark.from_files("customers.csv", metadata="customers.metadata.yaml"
 
 ## Generators
 
-| name | family | differential privacy | needs |
+| name | family | differential privacy | install |
 |---|---|---|---|
-| `gaussian_copula` | Gaussian copula | no | nothing extra |
-| `ctgan` | conditional GAN | no | `ctgan` |
-| `tvae` | variational autoencoder | no | `ctgan` |
-| `tabcascade` | cascaded flow matching | no | local clone of the TabCascade repo |
-| `diffltm` | continuous diffusion | no | DiffLTM research code |
-| `great` | fine-tuned language model | no | `be_great` |
-| `privbayes` | differentially private Bayesian network | **yes** | nothing extra |
-| `dp_sgd` | VAE trained with DP-SGD | **yes** | `torch`, `opacus` |
-| `dp_gan` | GAN with a DP-SGD discriminator | **yes** | `torch`, `opacus` |
+| `gaussian_copula` | Gaussian copula | no | included |
+| `ctgan` | conditional GAN | no | included |
+| `tvae` | variational autoencoder | no | included |
+| `tabcascade` | cascaded flow matching | no | downloaded on first use |
+| `diffltm` | continuous diffusion | no | downloaded on first use |
+| `great` | fine-tuned language model | no | included |
+| `privbayes` | differentially private Bayesian network | **yes** | included |
+| `dp_sgd` | VAE trained with DP-SGD | **yes** | included |
+| `dp_gan` | GAN with a DP-SGD discriminator | **yes** | included |
 
 `epsilons: [...]` on a DP-capable generator runs a sweep. DP is a property of *training*; it cannot be added to a finished generator, so the non-DP generators refuse an epsilon rather than pretend.
 
